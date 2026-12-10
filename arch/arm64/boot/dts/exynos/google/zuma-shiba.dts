@@ -1218,7 +1218,7 @@
 				region,rmem = <0>;
 				region,offset = <0>;
 				region,size = <0x800000>;
-				region,cached = <1>;
+				region,cached = <0>;	/* no IOCC yet: write-combine (tegu M5 fix, 2026-10-27) */
 			};
 
 			msi {
@@ -1252,7 +1252,7 @@
 				region,rmem = <0>;
 				region,offset = <0x800000>;
 				region,size = <0x400000>;
-				region,cached = <1>;
+				region,cached = <0>;	/* as IPC */
 			};
 		};
 	};
