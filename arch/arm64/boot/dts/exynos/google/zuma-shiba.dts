@@ -212,29 +212,29 @@
 			alloc-ranges = <0x0 0x80000000 0x80000000>;
 		};
 	};
-};
 
-/*
- * The speaker amplifiers' supplies, fixed stand-ins until there is a
- * driver for the PMIC rails the bootloader leaves on: VA is 1.8 V, VP
- * sits directly on VSYS (stock: V_SYS_DUMMY).
- */
-amp_va: regulator-amp-va {
-	compatible = "regulator-fixed";
-	regulator-name = "amp-va";
-	regulator-min-microvolt = <1800000>;
-	regulator-max-microvolt = <1800000>;
-	regulator-always-on;
-	regulator-boot-on;
-};
+	/*
+	 * The speaker amplifiers' supplies, fixed stand-ins until there is a
+	 * driver for the PMIC rails the bootloader leaves on: VA is 1.8 V, VP
+	 * sits directly on VSYS (stock: V_SYS_DUMMY).
+	 */
+	amp_va: regulator-amp-va {
+		compatible = "regulator-fixed";
+		regulator-name = "amp-va";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
 
-amp_vp: regulator-amp-vp {
-	compatible = "regulator-fixed";
-	regulator-name = "amp-vp";
-	regulator-min-microvolt = <4200000>;
-	regulator-max-microvolt = <4200000>;
-	regulator-always-on;
-	regulator-boot-on;
+	amp_vp: regulator-amp-vp {
+		compatible = "regulator-fixed";
+		regulator-name = "amp-vp";
+		regulator-min-microvolt = <4200000>;
+		regulator-max-microvolt = <4200000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
 };
 
 /*
@@ -819,6 +819,26 @@ amp_vp: regulator-amp-vp {
 	};
 };
 
+/* The top amplifier's reset, on the PERIC0 bank. */
+&pinctrl_peric0 {
+	amp_top_rst: amp-top-rst-pins {
+		samsung,pins = "gpp1-1";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
+	};
+};
+
+/* The bottom amplifier's reset, on the HSI1 bank. */
+&pinctrl_hsi1 {
+	amp_bottom_rst: amp-bottom-rst-pins {
+		samsung,pins = "gph2-1";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
+	};
+};
+
 /*
  * Rear flash LED: TI LM3644 at 0x63 on PERIC0 USI14 (Google's I2C bus 14,
  * 390 kHz in stock, 400 kHz here), HWEN on gpp8-2. Stock drives it from the
@@ -1014,17 +1034,5 @@ amp_vp: regulator-amp-vp {
 		controller-data {
 			samsung,spi-feedback-delay = <1>;
 		};
-	};
-	amp_top_rst: amp-top-rst-pins {
-		samsung,pins = "gpp1-1";
-		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
-		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
-		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
-	};
-	amp_bottom_rst: amp-bottom-rst-pins {
-		samsung,pins = "gph2-1";
-		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
-		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
-		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
 	};
 };
