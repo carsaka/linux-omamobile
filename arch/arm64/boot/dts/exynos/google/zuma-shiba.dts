@@ -11,6 +11,7 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/usb/pd.h>
 #include "zuma.dtsi"
+#include "zuma-shiba-audio.dtsi"
 
 / {
 	model = "Google Pixel 8";
@@ -880,6 +881,383 @@
 	};
 };
 
+
+/*
+ * The Samsung S5300 modem on pcie_0, with the control lines of stock's
+ * cpif node (raw levels: stock's second cell, 1, is its active-high flag)
+ * and the memory of its cp_shmem node. All of it is disabled: the PHY,
+ * the controller and the modem node stay off until a board file or an
+ * overlay enables them together with pinctrl_hsi1.
+ */
+&pcie_0 {
+	memory-region = <&cp_msi_rmem>;
+	pinctrl-0 = <&pcie0_clkreq>, <&pcie0_perst>,
+		    <&cp_ap2cp_cp_pwr_on>, <&cp_ap2cp_nreset>,
+		    <&cp_ap2cp_wakeup>, <&cp_ap2cp_dump_noti>,
+		    <&cp_ap2cp_pda_active>, <&cp_ap2cp_cp_wrst>,
+		    <&cp_ap2cp_pm_wrst>, <&cp_cp2ap_cp_wrst>,
+		    <&cp_cp2ap_ps_hold>, <&cp_cp2ap_wakeup>,
+		    <&cp_cp2ap_phone_active>;
+
+	modem {
+		compatible = "samsung,s5300-modem";
+		memory-region = <&cp_rmem>, <&cp_msi_rmem>, <&cp_rmem_1>;
+		ap2cp-pda-active-gpios = <&gph1 0 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-pwr-on-gpios = <&gph1 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-nreset-gpios = <&gph1 7 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-wrst-gpios = <&gph1 1 GPIO_ACTIVE_HIGH>;
+		ap2cp-pm-wrst-gpios = <&gpa0 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-wakeup-gpios = <&gph0 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-dump-noti-gpios = <&gph0 3 GPIO_ACTIVE_HIGH>;
+		cp2ap-cp-wrst-gpios = <&gpa0 1 GPIO_ACTIVE_HIGH>;
+		cp2ap-ps-hold-gpios = <&gpa6 4 GPIO_ACTIVE_HIGH>;
+		cp2ap-wakeup-gpios = <&gpa6 5 GPIO_ACTIVE_HIGH>;
+		cp2ap-phone-active-gpios = <&gpa7 0 GPIO_ACTIVE_HIGH>;
+		status = "disabled";
+	};
+};
+
+&pcie_0_phy {
+	status = "disabled";
+};
+
+/*
+ * CPIF, Google's modem interface driver, for the S5300, and the shared
+ * memory it maps. The values are those of stock's cpif and cp_shmem nodes
+ * (ov8), without what this tree has no code for: the throughput monitor,
+ * the SPI boot, the S5910 clock buffer, the stock pinctrl and gpio
+ * properties (the modem node above holds the lines and pins) and the AoC
+ * voice window. The regions' memory comes from the modem node's
+ * memory-region, in the same order as stock's. Both nodes are disabled,
+ * and the modem node must be disabled before they are enabled: the link
+ * driver and CPIF would both ask for the same lines.
+ */
+/ {
+	cpif {
+		compatible = "samsung,exynos-cp";
+		status = "disabled";
+		pci_ch_num = <0>;
+		pci_db_addr = <0x14e60000>;
+		mif,name = "s5300";
+		mif,cp_num = <0>;
+		mif,modem_type = <1>;
+		mif,protocol = <1>;
+		mif,ipc_version = <0x32>;
+		mif,link_type = <1>;
+		mif,link_name = "PCIE";
+		mif,link_attrs = <0x37c8>;
+		mif,interrupt_types = <1>;
+		mif,capability_check = <1>;
+		mif,int_ap2cp_msg = <0>;
+		mif,int_ap2cp_wakeup = <1>;
+		mif,int_ap2cp_status = <2>;
+		mif,int_ap2cp_active = <3>;
+		mif,int_ap2cp_lcd_status = <4>;
+		mif,int_ap2cp_pcie_link_ack = <0xe>;
+		mif,int_ap2cp_uart_noti = <0xf>;
+		mif,irq_cp2ap_msg = <0>;
+		mif,irq_cp2ap_status = <2>;
+		mif,irq_cp2ap_active = <3>;
+		mif,irq_cp2ap_wakelock = <8>;
+		mif,irq_cp2ap_ratmode = <9>;
+		legacy_fmt_head_tail_offset = <8>;
+		legacy_fmt_buffer_offset = <0x1000>;
+		legacy_fmt_txq_size = <0x1000>;
+		legacy_fmt_rxq_size = <0x1000>;
+		legacy_raw_head_tail_offset = <0x18>;
+		legacy_raw_buffer_offset = <0x3000>;
+		legacy_raw_txq_size = <0x1fd000>;
+		legacy_raw_rxq_size = <0x200000>;
+		legacy_raw_rx_buffer_cached = <0>;
+		offset_srinfo_offset = <0x64>;
+		offset_capability_offset = <0x70>;
+		offset_boot_indicator = <0x90>;
+		srinfo_offset = <0x400000>;
+		srinfo_size = <0x300000>;
+		capability_offset = <0xa0>;
+		ap_capability_0 = <0>;
+		ap_capability_1 = <0>;
+		ap2cp_msg = <2 0x800>;
+		cp2ap_msg = <2 0x804>;
+		ap2cp_united_status = <2 0x808>;
+		cp2ap_united_status = <2 0x80c>;
+		ap2cp_kerneltime = <2 0x824>;
+		ap2cp_handover_block_info = <2 0x82c>;
+		sbi_lcd_status_mask = <1>;
+		sbi_lcd_status_pos = <0x1b>;
+		sbi_crash_type_mask = <0xf>;
+		sbi_crash_type_pos = <0x17>;
+		sbi_uart_noti_mask = <1>;
+		sbi_uart_noti_pos = <0x10>;
+		sbi_ds_det_mask = <3>;
+		sbi_ds_det_pos = <0xe>;
+		sbi_pda_active_mask = <1>;
+		sbi_pda_active_pos = <5>;
+		sbi_ap_status_mask = <0xf>;
+		sbi_ap_status_pos = <1>;
+		sbi_cp_rat_mode_mask = <0x3f>;
+		sbi_cp_rat_mode_pos = <0x1a>;
+		sbi_cp2ap_wakelock_mask = <1>;
+		sbi_cp2ap_wakelock_pos = <6>;
+		sbi_lte_active_mask = <1>;
+		sbi_lte_active_pos = <5>;
+		sbi_cp_status_mask = <0xf>;
+		sbi_cp_status_pos = <1>;
+		sbi_ap2cp_kerneltime_sec_mask = <0xfff>;
+		sbi_ap2cp_kerneltime_sec_pos = <0x14>;
+		sbi_ap2cp_kerneltime_usec_mask = <0xfffff>;
+		sbi_ap2cp_kerneltime_usec_pos = <0>;
+		pktproc_use_36bit_addr = <0>;
+		pktproc_cp_base = <0 0x20000000>;
+		pktproc_dl_support = <1>;
+		pktproc_dl_version = <2>;
+		pktproc_dl_info_rgn_offset = <0>;
+		pktproc_dl_info_rgn_size = <0x1000>;
+		pktproc_dl_desc_rgn_offset = <0x1000>;
+		pktproc_dl_desc_rgn_size = <0xff000>;
+		pktproc_dl_buff_rgn_offset = <0x100000>;
+		pktproc_dl_buff_rgn_size = <0x1b00000>;
+		pktproc_dl_info_rgn_cached = <1>;
+		pktproc_dl_desc_rgn_cached = <1>;
+		pktproc_dl_buff_rgn_cached = <1>;
+		pktproc_dl_desc_mode = <1>;
+		pktproc_dl_num_queue = <4>;
+		pktproc_dl_use_exclusive_irq = <1>;
+		pktproc_dl_use_hw_iocc = <1>;
+		pktproc_dl_max_packet_size = <0x630>;
+		pktproc_dl_use_dedicated_baaw = <0>;
+		pktproc_ul_support = <1>;
+		pktproc_ul_info_rgn_offset = <0x1c00000>;
+		pktproc_ul_info_rgn_size = <0x1000>;
+		pktproc_ul_desc_rgn_offset = <0x1c01000>;
+		pktproc_ul_desc_rgn_size = <0x8f000>;
+		pktproc_ul_buff_rgn_offset = <0x1c90000>;
+		pktproc_ul_buff_rgn_size = <0x370000>;
+		pktproc_ul_padding_required = <1>;
+		pktproc_ul_num_queue = <2>;
+		pktproc_ul_max_packet_size = <0x800>;
+		pktproc_ul_hiprio_ack_only = <1>;
+		pktproc_ul_info_rgn_cached = <1>;
+		pktproc_ul_desc_rgn_cached = <1>;
+		pktproc_ul_buff_rgn_cached = <1>;
+		pktproc_ul_use_hw_iocc = <1>;
+		mif,cp2ap_active_not_alive = <0>;
+		mif_off_during_volte = <1>;
+
+
+		iodevs {
+
+			io_device_0 {
+				iod,name = "umts_ipc";
+				iod,ch = <0xf5>;
+				iod,format = <0>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0x6000>;
+				iod,ch_count = <2>;
+			};
+
+			io_device_1 {
+				iod,name = "umts_rfs0";
+				iod,ch = <0x29>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_2 {
+				iod,name = "umts_router";
+				iod,ch = <0x15>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_3 {
+				iod,name = "umts_dm0";
+				iod,ch = <0x51>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0x4000>;
+			};
+
+			io_device_4 {
+				iod,name = "umts_loopback";
+				iod,ch = <0x52>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_5 {
+				iod,name = "rmnet";
+				iod,ch = <0xb5>;
+				iod,format = <1>;
+				iod,io_type = <2>;
+				iod,link_type = <1>;
+				iod,attrs = <0x2000>;
+				iod,ch_count = <0x1e>;
+			};
+
+			io_device_6 {
+				iod,name = "umts_dummy";
+				iod,ch = <0xd3>;
+				iod,format = <1>;
+				iod,io_type = <2>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_7 {
+				iod,name = "multipdp";
+				iod,ch = <0>;
+				iod,format = <3>;
+				iod,io_type = <3>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_8 {
+				iod,name = "umts_boot0";
+				iod,ch = <0xf1>;
+				iod,format = <4>;
+				iod,io_type = <0>;
+				iod,link_type = <1>;
+				iod,attrs = <0x200>;
+			};
+
+			io_device_9 {
+				iod,name = "umts_rcs0";
+				iod,ch = <0x5b>;
+				iod,format = <0>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_10 {
+				iod,name = "umts_rcs1";
+				iod,ch = <0x5c>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_11 {
+				iod,name = "umts_wfc0";
+				iod,ch = <0x5d>;
+				iod,format = <0>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_12 {
+				iod,name = "umts_wfc1";
+				iod,ch = <0x5e>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_13 {
+				iod,name = "oem_ipc";
+				iod,ch = <0x81>;
+				iod,format = <0>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0x2000>;
+				iod,ch_count = <8>;
+			};
+
+			io_device_14 {
+				iod,name = "oem_test";
+				iod,ch = <0x89>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0>;
+			};
+
+			io_device_15 {
+				iod,name = "gnss_boot";
+				iod,ch = <0xf0>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0x4200>;
+			};
+
+			io_device_16 {
+				iod,name = "gnss_dump";
+				iod,ch = <0xef>;
+				iod,format = <1>;
+				iod,io_type = <1>;
+				iod,link_type = <1>;
+				iod,attrs = <0x200>;
+			};
+		};
+	};
+
+	cp-shmem {
+		compatible = "samsung,exynos-cp-shmem";
+		cp_num = <0>;
+		use_mem_map_on_cp = <0>;
+		status = "disabled";
+
+		regions {
+			ipc {
+				region,name = "IPC";
+				region,index = <3>;
+				region,rmem = <0>;
+				region,offset = <0>;
+				region,size = <0x800000>;
+				region,cached = <1>;
+			};
+
+			msi {
+				region,name = "MSI";
+				region,index = <11>;
+				region,rmem = <1>;
+				region,offset = <0>;
+				region,size = <0x1000>;
+				region,cached = <0>;
+			};
+
+			pktproc {
+				region,name = "PKTPROC";
+				region,index = <7>;
+				region,rmem = <2>;
+				region,offset = <0>;
+				region,size = <0x1c00000>;
+			};
+
+			pktproc-ul {
+				region,name = "PKTPROC_UL";
+				region,index = <8>;
+				region,rmem = <2>;
+				region,offset = <0x1c00000>;
+				region,size = <0x400000>;
+			};
+
+			gnss-fw {
+				region,name = "GNSS_FW";
+				region,index = <13>;
+				region,rmem = <0>;
+				region,offset = <0x800000>;
+				region,size = <0x400000>;
+				region,cached = <1>;
+			};
+		};
+	};
+};
+
 /*
  * The BCM4775x GNSS receiver on HSI0 USI3 (Google's spi_21), as stock's
  * bcm4775@0 and the Pixel 7 Pro's node. The lines are raw levels, because
@@ -985,7 +1363,7 @@
 		pinctrl-0 = <&amp_top_irq &amp_top_rst>;
 		pinctrl-names = "default";
 		VA-supply = <&amp_va>;
-		VP-supply = <&amp_vp>;
+		VP-supply = <&V_SYS_dummy>;
 		sound-name-prefix = "Top";
 		cirrus,subsystem-id = "shiba";
 		cirrus,boost-type = <0>;
@@ -998,6 +1376,8 @@
 		/* GPIO2 = push-pull interrupt, active high */
 		cirrus,gpio2-src-select = <5>;
 		cirrus,gpio2-output-enable;
+		google,tdm-rx-slots = <0 1>;
+		google,tdm-tx-slots = <0 2 4 6>;
 		status = "disabled";
 
 		controller-data {
@@ -1016,7 +1396,7 @@
 		pinctrl-0 = <&amp_bottom_irq &amp_bottom_rst>;
 		pinctrl-names = "default";
 		VA-supply = <&amp_va>;
-		VP-supply = <&amp_vp>;
+		VP-supply = <&V_SYS_dummy>;
 		sound-name-prefix = "Bottom";
 		cirrus,subsystem-id = "shiba";
 		cirrus,boost-type = <0>;
@@ -1029,6 +1409,8 @@
 		/* GPIO2 = push-pull interrupt, active high */
 		cirrus,gpio2-src-select = <5>;
 		cirrus,gpio2-output-enable;
+		google,tdm-rx-slots = <1 0>;
+		google,tdm-tx-slots = <1 3 5 7>;
 		status = "disabled";
 
 		controller-data {
@@ -1036,3 +1418,10 @@
 		};
 	};
 };
+
+/* USI1 on HSI0 and its SPI stay off until the amplifiers' overlay turns
+ * them on with the AoC sound card. */
+&usi1_hsi0 {
+	status = "disabled";
+};
+
