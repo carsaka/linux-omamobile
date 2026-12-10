@@ -1425,6 +1425,7 @@
  * until a bring-up overlay enables them with the sound card.
  */
 &spi19 {
+	status = "okay";
 	pinctrl-0 = <&amp_bottom_cs>;
 	pinctrl-names = "default";
 	cs-gpios = <0>, <&gpn1 0 GPIO_ACTIVE_LOW>;
