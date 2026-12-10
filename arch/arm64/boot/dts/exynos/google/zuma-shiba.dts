@@ -1258,6 +1258,84 @@
 	};
 };
 
+
+/* The modem's lines on ALIVE, with stock's pull and function values */
+&pinctrl_gpio_alive {
+	cp_cp2ap_cp_wrst: cp-cp2ap-cp-wrst-pins {
+		samsung,pins = "gpa0-1";
+		samsung,pin-function = <GS101_PIN_FUNC_INPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_pm_wrst: cp-ap2cp-pm-wrst-pins {
+		samsung,pins = "gpa0-2";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_cp2ap_ps_hold: cp-cp2ap-ps-hold-pins {
+		samsung,pins = "gpa6-4";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_cp2ap_wakeup: cp-cp2ap-wakeup-pins {
+		samsung,pins = "gpa6-5";
+		samsung,pin-function = <GS101_PIN_FUNC_EINT>;
+		samsung,pin-pud = <GS101_PIN_PULL_DOWN>;
+	};
+
+	cp_cp2ap_phone_active: cp-cp2ap-phone-active-pins {
+		samsung,pins = "gpa7-0";
+		samsung,pin-function = <GS101_PIN_FUNC_EINT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+};
+
+/* The modem's lines on HSI1, with stock's pull and power-down values */
+&pinctrl_hsi1 {
+	cp_ap2cp_cp_pwr_on: cp-ap2cp-cp-pwr-on-pins {
+		samsung,pins = "gph1-2";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_nreset: cp-ap2cp-nreset-pins {
+		samsung,pins = "gph1-7";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_wakeup: cp-ap2cp-wakeup-pins {
+		samsung,pins = "gph0-2";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_dump_noti: cp-ap2cp-dump-noti-pins {
+		samsung,pins = "gph0-3";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_pda_active: cp-ap2cp-pda-active-pins {
+		samsung,pins = "gph1-0";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+
+	cp_ap2cp_cp_wrst: cp-ap2cp-cp-wrst-pins {
+		samsung,pins = "gph1-1";
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <GS101_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <GS101_PIN_PULL_NONE>;
+	};
+};
+
 /*
  * The BCM4775x GNSS receiver on HSI0 USI3 (Google's spi_21), as stock's
  * bcm4775@0 and the Pixel 7 Pro's node. The lines are raw levels, because
