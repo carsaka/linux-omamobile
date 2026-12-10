@@ -215,6 +215,29 @@
 };
 
 /*
+ * The speaker amplifiers' supplies, fixed stand-ins until there is a
+ * driver for the PMIC rails the bootloader leaves on: VA is 1.8 V, VP
+ * sits directly on VSYS (stock: V_SYS_DUMMY).
+ */
+amp_va: regulator-amp-va {
+	compatible = "regulator-fixed";
+	regulator-name = "amp-va";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+amp_vp: regulator-amp-vp {
+	compatible = "regulator-fixed";
+	regulator-name = "amp-vp";
+	regulator-min-microvolt = <4200000>;
+	regulator-max-microvolt = <4200000>;
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+/*
  * The main PMIC, behind the ACPM firmware. Its regulators are described
  * with their consumers, which run them through the firmware.
  */
@@ -243,16 +266,29 @@
 	/*
 	 * The sub PMIC (S2MPG15), for the GNSS receiver's three rails. On
 	 * stock these are always on, which is why the ranges below are stock's
-	 * and nothing sets a voltage at probe: the GNSS driver will switch
-	 * them. Only these rails are described; every other rail of the chip
-	 * is left as the bootloader set it. No interrupt. Disabled until it
-	 * has been tried on the phone.
+	 * and nothing sets a voltage at probe: the AoC switches the sensor
+	 * rails (LDO5S, LDO7S), and the GNSS driver will switch its own.
+	 * Only these rails are described; every other rail of the chip is
+	 * left as the bootloader set it. No interrupt.
 	 */
 	pmic-2 {
 		compatible = "samsung,s2mpg15-pmic";
-		status = "disabled";
 
 		regulators {
+			/* L5S_PROX: the sensors' 3.3 V. */
+			sensor_3v3: ldo5s {
+				regulator-name = "sensor-3v3";
+				regulator-min-microvolt = <2500000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			/* L7S_SENSORS_FPS: the sensors' 1.8 V (stock: also fingerprint). */
+			sensor_1v8: ldo7s {
+				regulator-name = "sensor-1v8";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+			};
+
 			/* L9S_GNSS_CORE, L10S_GNSS_RF and L11S_GNSS_AUX. */
 			ldo9s: ldo9s {
 				regulator-name = "vdd_gnss_core";
@@ -755,6 +791,34 @@
 	};
 };
 
+/* The top amplifier's interrupt, on the far-alive bank. */
+&pinctrl_far_alive {
+	amp_top_irq: amp-top-irq-pins {
+		samsung,pins = "gpa5-2";
+		samsung,pin-function = <GS101_PIN_FUNC_EINT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+};
+
+/* The bottom amplifier's interrupt, on the gpio-alive bank. */
+&pinctrl_gpio_alive {
+	amp_bottom_irq: amp-bottom-irq-pins {
+		samsung,pins = "gpa7-2";
+		samsung,pin-function = <GS101_PIN_FUNC_EINT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+	};
+};
+
+/* The bottom amplifier's chip select is a GPIO. */
+&pinctrl_custom_alive {
+	amp_bottom_cs: amp-bottom-cs-pins {
+		samsung,pins = "gpn1-0";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-drv = <GS101_PIN_DRV_5_MA>;
+	};
+};
+
 /*
  * Rear flash LED: TI LM3644 at 0x63 on PERIC0 USI14 (Google's I2C bus 14,
  * 390 kHz in stock, 400 kHz here), HWEN on gpp8-2. Stock drives it from the
@@ -830,5 +894,137 @@
 		controller-data {
 			samsung,spi-feedback-delay = <1>;
 		};
+	};
+};
+
+/*
+ * The AoC, the audio and sensor DSP, as the 8 Pro's (Lef's port; this
+ * branch's AoC commits). Its firmware is loaded and started from sysfs,
+ * not at probe. The board id and revision are shiba's stock values
+ * (zuma-shiba-audio.dtsi: SB3, 0x40302).
+ */
+&aoc {
+	google,board-id = <0x40302>;
+	google,board-rev = <0x10000>;
+	sensor-1v8-supply = <&sensor_1v8>;
+	sensor-3v3-supply = <&sensor_3v3>;
+	status = "okay";
+};
+
+&aoc_mbox_a32 {
+	status = "okay";
+};
+
+&aoc_mbox_f1 {
+	status = "okay";
+};
+
+&aoc_mbox_p6 {
+	status = "okay";
+};
+
+&aoc_sysmmu {
+	status = "okay";
+};
+
+&gsa {
+	status = "okay";
+};
+
+&trusty {
+	status = "okay";
+};
+
+/*
+ * Speaker amplifiers: two Cirrus Logic CS35L41 on HSI0 USI1 SPI (Google's
+ * spi_19), as the 8 Pro's. Chip select 0, the controller's own, is the
+ * left (top) speaker; chip select 1, a GPIO (gpn1-0), the right (bottom)
+ * one; both IRQs and resets are the shusky family's stock pins. Their
+ * audio port (TDM) is wired to the AoC, so without the AoC sound card
+ * these nodes give register access only.
+ *
+ * The boost values are stock's but the peak current: 2.5 A (stock 3.5 A)
+ * until the speaker limits are confirmed on this phone. Stock's MISO
+ * feedback delay (1) is kept. The bus and the amplifiers stay disabled
+ * until a bring-up overlay enables them with the sound card.
+ */
+&spi19 {
+	pinctrl-0 = <&amp_bottom_cs>;
+	pinctrl-names = "default";
+	cs-gpios = <0>, <&gpn1 0 GPIO_ACTIVE_LOW>;
+	num-cs = <2>;
+
+	amp_top: amplifier@0 {
+		compatible = "cirrus,cs35l41";
+		reg = <0>;
+		spi-max-frequency = <25000000>;
+		#sound-dai-cells = <1>;
+		interrupts-extended = <&gpa5 2 IRQ_TYPE_LEVEL_HIGH>;
+		/* the driver drives 1 to release reset */
+		reset-gpios = <&gpp1 1 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&amp_top_irq &amp_top_rst>;
+		pinctrl-names = "default";
+		VA-supply = <&amp_va>;
+		VP-supply = <&amp_vp>;
+		sound-name-prefix = "Top";
+		cirrus,subsystem-id = "shiba";
+		cirrus,boost-type = <0>;
+		cirrus,boost-peak-milliamp = <2500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <4>;
+		cirrus,asp-sdout-hiz = <3>;
+		/* the stock protection firmware does not survive hibernation */
+		cirrus,dsp-no-hibernate;
+		/* GPIO2 = push-pull interrupt, active high */
+		cirrus,gpio2-src-select = <5>;
+		cirrus,gpio2-output-enable;
+		status = "disabled";
+
+		controller-data {
+			samsung,spi-feedback-delay = <1>;
+		};
+	};
+
+	amp_bottom: amplifier@1 {
+		compatible = "cirrus,cs35l41";
+		reg = <1>;
+		spi-max-frequency = <25000000>;
+		#sound-dai-cells = <1>;
+		interrupts-extended = <&gpa7 2 IRQ_TYPE_LEVEL_HIGH>;
+		/* the driver drives 1 to release reset */
+		reset-gpios = <&gph2 1 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&amp_bottom_irq &amp_bottom_rst>;
+		pinctrl-names = "default";
+		VA-supply = <&amp_va>;
+		VP-supply = <&amp_vp>;
+		sound-name-prefix = "Bottom";
+		cirrus,subsystem-id = "shiba";
+		cirrus,boost-type = <0>;
+		cirrus,boost-peak-milliamp = <2500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <4>;
+		cirrus,asp-sdout-hiz = <3>;
+		/* the stock protection firmware does not survive hibernation */
+		cirrus,dsp-no-hibernate;
+		/* GPIO2 = push-pull interrupt, active high */
+		cirrus,gpio2-src-select = <5>;
+		cirrus,gpio2-output-enable;
+		status = "disabled";
+
+		controller-data {
+			samsung,spi-feedback-delay = <1>;
+		};
+	};
+	amp_top_rst: amp-top-rst-pins {
+		samsung,pins = "gpp1-1";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
+	};
+	amp_bottom_rst: amp-bottom-rst-pins {
+		samsung,pins = "gph2-1";
+		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
+		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
 	};
 };
