@@ -1456,7 +1456,7 @@
 		cirrus,gpio2-output-enable;
 		google,tdm-rx-slots = <0 1>;
 		google,tdm-tx-slots = <0 2 4 6>;
-		status = "disabled";
+		status = "okay";
 
 		controller-data {
 			samsung,spi-feedback-delay = <1>;
@@ -1489,7 +1489,7 @@
 		cirrus,gpio2-output-enable;
 		google,tdm-rx-slots = <1 0>;
 		google,tdm-tx-slots = <1 3 5 7>;
-		status = "disabled";
+		status = "okay";
 
 		controller-data {
 			samsung,spi-feedback-delay = <1>;
@@ -1497,9 +1497,8 @@
 	};
 };
 
-/* USI1 on HSI0 and its SPI stay off until the amplifiers' overlay turns
- * them on with the AoC sound card. */
+/* USI1 on HSI0 and its SPI: the speakers' bus. */
 &usi1_hsi0 {
-	status = "disabled";
+	status = "okay";
 };
 
